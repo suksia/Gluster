@@ -3,6 +3,8 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 from math import cos, sin, atan2, pi
 import logging
+import plotly.graph_objects as go
+import pandas as pd
 
 from dataset import Dataset
 from configuration import Configuration
@@ -113,6 +115,7 @@ def plot_binary_mixing_energy(write_path: Path, elements: tuple[str], dataset: D
     all_str = alloy_string(elements)
 
     x, y, y_pred = [], [], []
+    cid, cid_pred = [], []
     for conf in dataset.configurations:
         skip = False
 
@@ -131,23 +134,37 @@ def plot_binary_mixing_energy(write_path: Path, elements: tuple[str], dataset: D
 
         if conf.mixing_energy:
             y.append(conf.mixing_energy*1000)
+            cid.append(conf.cid)
 
         if conf.expansion_energy:
             y_pred.append(conf.expansion_energy*1000)
+            cid_pred.append(conf.cid)
 
-    fig, ax = plt.subplots()
+    fig  = go.Figure()
 
     if len(y):
-        ax.scatter(x, y, label='DFT')
-    if len(y_pred):
-        ax.scatter(x, y_pred, marker='x', label='CE')
-    ax.set_xlabel(f"x({x_element})")
-    ax.set_ylabel(f"Mixing Energy [meV]")
-    ax.set_title(f"{all_str} Mixing Energy")
-    ax.grid('True')
-    ax.legend()
+        fig.add_trace(go.Scatter(
+            x=x, 
+            y=y,
+            name='DFT',
+            customdata=cid,
+            hovertemplate="CID=%{customdata}<br>" + f"{elements[0]}" + "=%{x:.2f}, " + f"{elements[1]}" + "=%{(1-x):.2f}<br>",
+            mode='markers',
+            marker=dict(symbol='circle', size=10, color='blue')))
 
-    fig.savefig(write_path, bbox_inches='tight')
+    if len(y_pred):
+        fig.add_trace(go.Scatter(
+            x=x,
+            y=y_pred,
+            name='CE',
+            mode='markers',
+            marker=dict(symbol='cross', size=10, color='orange')))
+
+    fig.update_xaxes(title_text=f"x({x_element})")
+    fig.update_yaxes(title_text="Mixing Energy [meV]")
+    fig.update_layout(title=f"{all_str} Mixing Energy")
+
+    fig.write_html(write_path)
 
 def plot_ternary_mixing_energy(write_path: Path, elements: tuple[str], dataset: Dataset):
     raise NotImplementedError('Only binary mixing enegy plotting has been implemented')
@@ -171,7 +188,7 @@ def write_mixing_energy(write_path: Path, elements: tuple[str], dataset: Dataset
 
         f.write('Mixing Energies [eV]\n\n')
 
-        for conf, engy in dataset.mixing_energies.items():
+        for conf in dataset.configurations:
             f.write(f"{conf.cid}\n")
 
             comp_line = ""
