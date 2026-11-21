@@ -203,7 +203,7 @@ if args.dft:
 
     dft_dataset.compute_mixing_energies()
 
-    plot_mixing_energy(TOP_DIR / 'dft_mixing_energies.png', end_members, dft_dataset)
+    plot_mixing_energy(TOP_DIR / 'dft_mixing_energies', end_members, dft_dataset)
     write_mixing_energy(TOP_DIR / 'dft_mixing_energies.out', end_members, dft_dataset)
 
     logger.debug(f'Computed, wrote, and plotting mixing energies')
@@ -268,9 +268,9 @@ if args.train:
 
         logger.debug(f"Fit cluster expansion with cutoffs {cutoffs}")
 
-        expansion.predict_mixing_energies(dft_dataset)
+        dft_dataset.predict_mixing_energies(expansion.cluster_expansion)
 
-        plot_mixing_energy(TOP_DIR / 'CE_mixing_energies.png', end_members, dft_dataset)
+        plot_mixing_energy(TOP_DIR / 'CE_mixing_energies', end_members, dft_dataset)
         write_mixing_energy(TOP_DIR / 'CE_mixing_energies.out', end_members, dft_dataset)
 
         logger.debug("Predicted mixing energies using cluster expansion")
@@ -331,7 +331,7 @@ if args.hull:
 
     hull_dataset.predict_mixing_energies(expansion.cluster_expansion)
 
-    plot_mixing_energy(hull_dir / 'convex_hull.png', end_members, hull_dataset)
+    plot_mixing_energy(hull_dir / 'convex_hull', end_members, hull_dataset)
     write_mixing_energy(hull_dir / 'convex_hull.out', end_members, hull_dataset)
 
     logger.debug(f"Predicted mixing energies using cluster expansion")

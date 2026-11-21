@@ -356,8 +356,7 @@ class Dataset:
 
                 if em == conf.elements[0]:
                     em_energy = conf.energy
-                else:
-                    continue
+                    break
 
             if em_energy is None:
                 raise ValueError(f"Need energy for end-member {em} for calculating mixing energy, but could not find an energy for it in the dataset")
