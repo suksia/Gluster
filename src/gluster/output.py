@@ -115,9 +115,8 @@ def plot_binary_mixing_energy(write_path: Path, elements: tuple[str], dataset: D
     all_str = alloy_string(elements)
 
     x, x_pred = [], []
-    y, y_pred = [], [], []
-    cid, cid_pred = [], []
-    H, H_pred = [], []
+    y, y_pred = [], []
+    cd, cd_pred = [], []
 
     for conf in dataset.configurations:
         skip = False
@@ -133,51 +132,41 @@ def plot_binary_mixing_energy(write_path: Path, elements: tuple[str], dataset: D
         if skip:
             continue
 
+        if conf.ordered:
+            H = np.astype(conf.H, np.int8)
+            H = str(conf.H.tolist())
+        else:
+            H = 'disordered'
+
         if conf.mixing_energy:
             x.append(conf.composition[x_element])
             y.append(conf.mixing_energy*1000)
-
-            cid.append(conf.cid)
-
-            if conf.ordered:
-                H.append(str(conf.H.tolist()))
-            else:
-                H.append('disordered')
+            cd.append([conf.cid, 1-conf.composition[x_element], H])
 
         if conf.expansion_energy:
             x_pred.append(conf.composition[x_element])
             y_pred.append(conf.expansion_energy*1000)
-            cid_pred.append(conf.cid)
-            H_pred.append(str(conf.H.tolist()))
-
-            if conf.ordered:
-                H_pred.append(str(conf.H.tolist()))
-            else:
-                H_pred.append('disordered')
+            cd_pred.append([conf.cid, 1-conf.composition[x_element], H])
 
     fig  = go.Figure()
 
     if len(y):
-        df = pd.DataFrame(data={'x': x, 'y': y, 'ox': 1-x, 'cid': cid, 'H': H})
-
         fig.add_trace(go.Scatter(
-            x=df['x'], 
-            y=df['y'],
+            x=x, 
+            y=y,
             name='DFT',
-            customdata=df,
-            hovertemplate="CID=%{customdata['cid']}<br>" + f"{elements[0]}" + "=%{x:.2f}, " + f"{elements[1]}" + "=%{customdata['ox']:.2f}<br>" + "emix={customdata['y']:.4f}<br>" + "H={customdata['H']}<br>",
+            customdata=cd,
+            hovertemplate="CID=%{customdata[0]}<br>" + f"{elements[0]}" + "=%{x:.2f}, " + f"{elements[1]}" + "=%{customdata[1]:.2f}<br>" + "emix=%{y:.4f}<br>" + "H=%{customdata[2]}<br>",
             mode='markers',
             marker=dict(symbol='circle', size=8, color='blue')))
 
     if len(y_pred):
-        df = pd.DataFrame(data={'x': x_pred, 'y': y_pred, 'ox': 1-x_pred, 'cid': cid_pred, 'H': H_pred})
-
         fig.add_trace(go.Scatter(
-            x=df['x'],
-            y=df['y'],
+            x=x,
+            y=y,
             name='CE',
-            customdata=df,
-            hovertemplate="CID=%{customdata['cid']}<br>" + f"{elements[0]}" + "=%{x:.2f}, " + f"{elements[1]}" + "=%{customdata['ox']:.2f}<br>" + "emix={customdata['y']:.4f}<br>" + "H={customdata['H']}<br>",
+            customdata=cd_pred,
+            hovertemplate="CID=%{customdata[0]}<br>" + f"{elements[0]}" + "=%{x:.2f}, " + f"{elements[1]}" + "=%{customdata[1]:.2f}<br>" + "emix=%{y:.4f}<br>" + "H=%{customdata[2]}<br>",
             mode='markers',
             marker=dict(symbol='cross', size=8, color='orange')))
 
@@ -187,14 +176,14 @@ def plot_binary_mixing_energy(write_path: Path, elements: tuple[str], dataset: D
     fig.update_yaxes(title_text="Mixing Energy [meV]")
     fig.update_layout(title=f"{all_str} Mixing Energy")
 
-    fig.write_html(write_path.parent / write_path.name + '.html')
+    fig.write_html(write_path.parent / (write_path.name + '.html'))
 
     fig, ax = plt.subplots()
 
     if len(y):
         ax.scatter(x, y, label='DFT', color='tab:blue')
     if len(y_pred):
-        ax.scatter(x, y_pred, marker='x', label='CE', color='tab:orange')
+        ax.scatter(x_pred, y_pred, marker='x', label='CE', color='tab:orange')
     
     ax.set_xlim([0,1])
     ax.axhline(color='black', lw=3)
@@ -204,7 +193,7 @@ def plot_binary_mixing_energy(write_path: Path, elements: tuple[str], dataset: D
     ax.grid('True')
     ax.legend()
 
-    fig.savefig(write_path.parent / write_path.name + '.png', bbox_inches='tight')
+    fig.savefig(write_path.parent / (write_path.name + '.png'), bbox_inches='tight')
 
 def plot_ternary_mixing_energy(write_path: Path, elements: tuple[str], dataset: Dataset):
     raise NotImplementedError('Only binary mixing enegy plotting has been implemented')
