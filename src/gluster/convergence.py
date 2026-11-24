@@ -1,14 +1,22 @@
-import argparse, logging, sys, yaml
+import argparse, logging, sys, yaml, os
 from pathlib import Path
-from copy import copy
 import matplotlib.pyplot as plt
+import numpy as np
+from copy import deepcopy
 
-from calculation import Calculation, run_vasp_in_parallel
+from configuration import Configuration, OrderedConfiguration, DisorderedConfiguration
+from vasp_file import VaspIncar
+from dataset import Dataset
 
 logging.basicConfig(stream=sys.stdout, level=logging.DEBUG, format='[%(asctime)s] %(message)s', datefmt='%m/%d/%Y %H:%M:%S')
 logger = logging.getLogger('Gluster')
 
 logging.getLogger("matplotlib").setLevel(logging.FATAL)
+
+try:
+    NTASKS = int(os.environ['SLURM_NTASKS'])
+except:
+    NTASKS = 1
 
 
 ######################## input ########################
@@ -48,88 +56,122 @@ logger.debug(f'Created benchmark directory at {TOP_DIR.as_posix()}')
 
 ####################### run vasp ######################
 
-vasp_file_lines = {
-    'incar': input_yml['incar'],
-    'poscar': input_yml['poscar'],
-    'potcar': input_yml['potcar'],
-}
+configurations: list[Configuration] = []
 
+if 'mixing_energy' not in input_yml.keys():
+    mixing_energy = False
+else:
+    mixing_energy: bool = input_yml['mixing_energy']
 
+    if type(mixing_energy) != bool:
+        raise ValueError('Mixing energy must true or false')
 
-if 'convergence' not in input_yml.keys():
-    raise KeyError('Missing convergence section in input file')
+if 'config' not in input_yml.keys():
+    raise KeyError('Missing config section in input file')
+else:
+    config_data: dict = input_yml['config']
 
-converge: dict = input_yml['convergence']
-studies: dict[str, dict] = {k: None for k in ['kpoints', 'encut', 'ediff', 'ediffg']}
-cid = 0
+positions = [tuple(pos) for pos in config_data['basis']['positions']]
+species = config_data['basis']['species']
+basis = dict(zip(positions, species))
 
-for setting in studies.keys():
-    if setting in converge.keys():
-        setting_dict: dict = converge[setting]
-        calcs: list[Calculation] = []
-        values = []
+if 'ordered' not in config_data.keys():
+    raise KeyError('Missing ordered parameter in config section')
+else:
+    ordered: bool = config_data['ordered']
 
-        for vi, value in enumerate(setting_dict['values']):
-            if setting == 'kpoints':
-                setting_str = f"{value[0]}x{value[1]}x{value[1]}"
-            elif setting == 'ediffg':
-                setting_str = 'neg' + str(value)[1:]
+    if type(ordered) != bool:
+        raise ValueError('Ordered parameter in config section must be true or false')
+
+if ordered:
+    H = np.array(config_data['H'])
+else:
+    size = config_data['size']
+
+for setting in ['kspacing', 'encut', 'ediff', 'ediffg', 'nbands']:
+    if setting in input_yml.keys():
+
+        if 'ntasks' in input_yml.keys():
+            ntasks = input_yml[setting]['ntasks']
+        else:
+            ntasks = 1
+
+        if 'kpar' in input_yml.keys():
+            kpar = input_yml[setting]['kpar']
+        else:
+            kpar = 1
+
+        if 'ncore' in input_yml.keys():
+            ncore = input_yml[setting]['ncore']
+        else:
+            ncore = 1
+
+        for vi, val in enumerate(input_yml[setting]['values']):
+            if val < 0:
+                val_str = 'neg' + str(val)[1:]
             else:
-                setting_str = str(value)
+                val_str = str(val)
 
-            cdir = TOP_DIR / setting / setting_str 
-            if 'ntasks' in setting_dict.keys():
-                if type(setting_dict['ntasks']) == list:
-                    ntasks = setting_dict['ntasks'][vi]
-                elif type(setting_dict['ntasks']) == int:
-                    ntasks = setting_dict['ntasks']
-                else:
-                    ntasks = 1
-
-                if type(setting_dict['kpar']) == list:
-                    kpar = setting_dict['kpar'][vi]
-                elif type(setting_dict['kpar']) == int:
-                    kpar = setting_dict['kpar']
-                else:
-                    kpar = 1
-
-                if type(setting_dict['ncore']) == list:
-                    ncore = setting_dict['ncore'][vi]
-                elif type(setting_dict['ncore']) == int:
-                    ncore = setting_dict['ncore']
-                else:
-                    ncore = 1
-
-            calc = Calculation(cid, cdir, vasp_file_lines, ntasks, kpar, ncore)
-
-            if setting == 'kpoints':
-                calc.kpoints.update_mesh(value)
-                calc.kpoints.write(calc.dir / 'KPOINTS')
+            if ordered:
+                config = OrderedConfiguration(H, basis)
             else:
-                calc.incar.update_setting(setting, value)
-                calc.incar.write(calc.dir / 'INCAR')
+                config = DisorderedConfiguration(basis, size)
 
-            calcs.append(calc)
-            values.append(value)
+            incar = VaspIncar().load(from_string=input_yml['incar'])
+            incar.update_setting(setting.upper(), val)
 
-            cid += 1
+            if 'potcar_dir' in input_yml['potcar'].keys():
+                potcar_dir = Path(input_yml['potcar']['dirpath'])
+            else:
+                potcar_dir = Path('/storage/group/xvw5285/default/atomistic_pkgs/potpaw_PBE.54/')
 
-        studies[setting] = {'calculations': calcs, 'values': values}
+            if type(kpar) == list:
+                ntasks_val = ntasks[vi]
+            else:
+                ntasks_val = ntasks
 
-queue: dict[int, Calculation] = {}
+            if type(kpar) == list:
+                kpar_val = kpar[vi]
+            else:
+                kpar_val = kpar
 
-for setting, setting_dict in studies.items():
-    if setting_dict is None:
-        continue
+            if type(ncore) == list:
+                ncore_val = ncore[vi]
+            else:
+                ncore_val = ncore
 
-    for calc in setting_dict['calculations']:
-        queue[calc.cid] = calc
+            incar.update_setting('KPAR', kpar_val)
+            incar.update_setting('NCORE', ncore_val)
+            config.ntasks = ntasks_val
 
-run_vasp_in_parallel(queue)
+            config.incar = incar
+            config.create_poscar()
+            config.create_potcar(potcar_dir, input_yml['potcar']['names'])
+
+            config.set_dir(TOP_DIR / setting / val_str / 'mix')
+            configurations.append(config)
+
+            if mixing_energy:
+                for em in config.elements:
+                    em_config = OrderedConfiguration(np.eye(3), {(0,0,0): em})
+                    em_config.set_dir(TOP_DIR / setting / val_str / em)
+
+                    em_config.incar = deepcopy(incar)
+                    em_config.create_poscar()
+                    em_config.create_potcar(potcar_dir, input_yml['potcar']['names'])
+                    
+                    configurations.append(em_config)
+
+dataset = Dataset(config.elements)
+
+dataset.add_configurations(configurations)
+dataset.queue_jobs()
+dataset.run_jobs()
 
 
 ######################## output #######################
 
+"""
 convergence_path = TOP_DIR / 'convergence.out'
 
 if not convergence_path.exists():
@@ -182,3 +224,4 @@ for setting, setting_dict in studies.items():
     ax1.set_title(f"{setting.upper()} Convergence Study")
     
     fig.savefig(TOP_DIR / f"{setting}.png", bbox_inches='tight')
+"""

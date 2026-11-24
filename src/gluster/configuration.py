@@ -60,7 +60,7 @@ class Configuration:
         self.process: Popen = None
         self.start_time: float = None
         self.process_time: float = None
-        self.ncores: int = None
+        self.ntasks: int = None
 
         self.Atoms: Atoms = None
         self.energy: float = None # energy per atom
@@ -72,7 +72,7 @@ class Configuration:
 
     def set_dir(self, dir_path: Path):
         self.cdir = dir_path
-        self.cdir.mkdir(exist_ok=True)
+        self.cdir.mkdir(parents=True, exist_ok=True)
 
     def compute_composition(self):
         """Compute the atomic and fractional composition. Also compute the average lattice constant."""
@@ -225,7 +225,7 @@ class Configuration:
 
     def run_vasp(self):
         self.outfile = open(self.cdir / 'vasp_std.out', 'w')
-        vasp_cmd = ['srun', f'--ntasks={self.ncores}', '--export=ALL', 'vasp_std']
+        vasp_cmd = ['srun', f'--ntasks={self.ntasks}', '--export=ALL', 'vasp_std']
         self.process = subprocess.Popen(vasp_cmd, cwd=self.cdir, stdout=self.outfile, stderr=subprocess.STDOUT)
         self.status = 1
         self.start_time = time.perf_counter()

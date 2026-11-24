@@ -175,7 +175,7 @@ if args.dft:
 
         config.create_potcar(potcar_dir, vasp['potcar']['names'])
 
-        config.ncores = vasp[setting_cls]['ncores']
+        config.ntasks = vasp[setting_cls]['ncores']
 
         incar = VaspIncar().load(from_string=vasp['incar'])
         incar.update_setting("KPAR", vasp[setting_cls]['KPAR'])

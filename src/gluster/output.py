@@ -134,7 +134,7 @@ def plot_binary_mixing_energy(write_path: Path, elements: tuple[str], dataset: D
 
         if conf.ordered:
             H = np.astype(conf.H, np.int8)
-            H = str(conf.H.tolist())
+            H = str(H.tolist())
         else:
             H = 'disordered'
 
@@ -162,8 +162,8 @@ def plot_binary_mixing_energy(write_path: Path, elements: tuple[str], dataset: D
 
     if len(y_pred):
         fig.add_trace(go.Scatter(
-            x=x,
-            y=y,
+            x=x_pred,
+            y=y_pred,
             name='CE',
             customdata=cd_pred,
             hovertemplate="CID=%{customdata[0]}<br>" + f"{elements[0]}" + "=%{x:.2f}, " + f"{elements[1]}" + "=%{customdata[1]:.2f}<br>" + "emix=%{y:.4f}<br>" + "H=%{customdata[2]}<br>",
@@ -197,6 +197,87 @@ def plot_binary_mixing_energy(write_path: Path, elements: tuple[str], dataset: D
 
 def plot_ternary_mixing_energy(write_path: Path, elements: tuple[str], dataset: Dataset):
     raise NotImplementedError('Only binary mixing enegy plotting has been implemented')
+    all_str = alloy_string(elements)
+    
+    x, x_pred = [], []
+    y, y_pred = [], []
+    z, z_pred = [], []
+    cd, cd_pred = [], []
+
+    for conf in dataset.configurations:
+        skip = False
+
+        if conf.rank > 3:
+            skip = True
+
+        for el in conf.elements:
+            if el not in elements:
+                skip = True
+                break
+
+        if skip:
+            continue
+
+        if conf.ordered:
+            H = np.astype(conf.H, np.int8)
+            H = str(H.tolist())
+        else:
+            H = 'disordered'
+
+        comp = []
+
+        for el in elements:
+            if el in conf.elements:
+                comp.append(conf.composition[el])
+            else:
+                comp.append(0.0)
+
+        x_coord = comp[0]*cos(pi) + comp[1]*cos(pi/3) + comp[2]*cos(5*pi/3)
+        y_coord = comp[0]*sin(pi) + comp[1]*sin(pi/3) + comp[2]*sin(5*pi/3)
+
+        if conf.mixing_energy:
+            x.append(x_coord)
+            y.append(y_coord)
+            z.append(conf.mixing_energy*1000)
+            cd.append([conf.cid, comp[0], comp[1], comp[2], H])
+
+        if conf.expansion_energy:
+            x_pred.append(x_coord)
+            y_pred.append(y_coord)
+            z_pred.append(conf.expansion_energy*1000)
+            cd_pred.append([conf.cid, comp[0], comp[1], comp[2], H])
+
+    fig  = go.Figure()
+    
+    if len(z):
+        fig.add_trace(go.Scatter3d(
+            x=x, 
+            y=y,
+            z=z,
+            name='DFT',
+            customdata=cd,
+            hovertemplate="CID=%{customdata[0]}<br>" + f"{elements[0]}" + "=%{customdata[1]:.2f}, " + f"{elements[1]}" + "=%{customdata[2]:.2f}, " + f"{elements[2]}" + "=%{customdata[3]:.2f}<br>" + "emix=%{z:.4f}<br>" + "H=%{customdata[4]}<br>",       
+            mode='markers',
+            marker=dict(symbol='circle', size=8, color='blue')))
+    
+        if len(y_pred):
+            fig.add_trace(go.Scatter(
+                x=x_pred,
+                y=y_pred,
+                z=z_pred,
+                name='CE',
+                customdata=cd_pred,
+                hovertemplate="CID=%{customdata[0]}<br>" + f"{elements[0]}" + "=%{customdata[1]:.2f}, " + f"{elements[1]}" + "=%{customdata[2]:.2f}, " + f"{elements[2]}" + "=%{customdata[3]:.2f}<br>" + "emix=%{z:.4f}<br>" + "H=%{customdata[4]}<br>",
+                mode='markers',
+                marker=dict(symbol='cross', size=8, color='orange')))
+    
+    #fig.add_hline(y=0, line_width=3, line_color='black', line_dash='solid')
+    
+    #fig.update_xaxes(title_text=f"x({x_element})", range=[0,1])
+    #fig.update_yaxes(title_text="Mixing Energy [meV]")
+    #fig.update_layout(title=f"{all_str} Mixing Energy")
+    
+    fig.write_html(write_path.parent / (write_path.name + '.html'))
 
 def plot_mixing_energy(write_path: Path, elements: tuple[str], dataset: Dataset):
     if len(elements) == 2:

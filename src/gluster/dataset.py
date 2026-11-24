@@ -305,7 +305,7 @@ class Dataset:
             if conf.status == 0:
                 self.queue[conf.cid] = conf
 
-    def run_jobs(self, write_path: Path):
+    def run_jobs(self, write_path: Path = None):
         if len(self.queue) == 0:
             logger.debug(f"Queue is empty, skipping VASP")
 
@@ -315,16 +315,16 @@ class Dataset:
                 if conf.status == 1 or conf.status == 2:
                     continue
 
-                if conf.ncores > NTASKS:
-                    raise ValueError(f"Too many cores requested for config {cid}. Need {conf.ncores} but only have a maximum of {NTASKS}")
-                elif self.num_available_cores < conf.ncores:
+                if conf.ntasks > NTASKS:
+                    raise ValueError(f"Too many cores requested for config {cid}. Need {conf.ntasks} but only have a maximum of {NTASKS}")
+                elif self.num_available_cores < conf.ntasks:
                     continue
 
                 conf.run_vasp()
 
-                self.num_available_cores -= conf.ncores
+                self.num_available_cores -= conf.ntasks
                 conf.status = 1
-                logger.debug(f'Running VASP on config {cid} with {conf.ncores} cores (# cores ready: {self.num_available_cores})')
+                logger.debug(f'Running VASP on config {cid} with {conf.ntasks} cores (# cores ready: {self.num_available_cores})')
                 
                 time.sleep(1) # give slurm time to add job steps
             
@@ -335,8 +335,11 @@ class Dataset:
                 if conf.status == 1:
                     continue
                 elif conf.status == 2:
-                    self.num_available_cores += conf.ncores
-                    self.write_yaml(write_path)
+                    self.num_available_cores += conf.ntasks
+
+                    if write_path is not None:
+                        self.write_yaml(write_path)
+
                     finished.append(cid)
                     logger.debug(f'VASP finished for config {cid} (# cores ready: {self.num_available_cores})')
 
