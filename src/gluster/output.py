@@ -176,7 +176,7 @@ def plot_binary_mixing_energy(write_path: Path, elements: tuple[str], dataset: D
     fig.update_yaxes(title_text="Mixing Energy [meV]")
     fig.update_layout(title=f"{all_str} Mixing Energy")
 
-    fig.write_html(write_path.parent / (write_path.name + '.html'))
+    fig.write_html(write_path.parent / (write_path.stem + '.html'))
 
     fig, ax = plt.subplots()
 
@@ -193,7 +193,7 @@ def plot_binary_mixing_energy(write_path: Path, elements: tuple[str], dataset: D
     ax.grid('True')
     ax.legend()
 
-    fig.savefig(write_path.parent / (write_path.name + '.png'), bbox_inches='tight')
+    fig.savefig(write_path.parent / (write_path.stem + '.png'), bbox_inches='tight')
 
 def plot_ternary_mixing_energy(write_path: Path, elements: tuple[str], dataset: Dataset):
     raise NotImplementedError('Only binary mixing enegy plotting has been implemented')
