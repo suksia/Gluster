@@ -125,7 +125,7 @@ for setting in possible_settings:
             else:
                 potcar_dir = Path('/storage/group/xvw5285/default/atomistic_pkgs/potpaw_PBE.54/')
 
-            if type(kpar) == list:
+            if type(ntasks) == list:
                 ntasks_val = ntasks[vi]
             else:
                 ntasks_val = ntasks
