@@ -76,31 +76,23 @@ if args.enumerate:
     
     enum: dict = input_yml['enumerate']
 
-    if 'seed' not in enum.keys():
-        seed = None
+    if 'seed' in enum.keys():
+        sampler = Sampler(enum['seed'])
     else:
-        seed = enum['seed']
-
-    sampler = Sampler(seed)
-    lattice = BCC(enum['L'])
+        sampler = Sampler()
 
     unaries = dft_dataset.enumerate_unaries()
     dft_dataset.add_configurations(unaries)
     
-    all_compositions = dft_dataset.enumerate_compositions(enum['L'])
-    dft_dataset.compositions = all_compositions
+    dft_dataset.compositions = dft_dataset.enumerate_compositions(enum['L'])
+    logger.debug(f"Enumerated all compositions. Found {len(dft_dataset.compositions)} possibilities")
 
-    logger.debug(f"Enumerated all compositions. Found {len(all_compositions)} possibilities")
-
-    dft_dataset.sublattices = dft_dataset.enumerate_sublattices(lattice)
+    dft_dataset.sublattices = dft_dataset.enumerate_sublattices(BCC(enum['L']))
     num_sublattices = sum([len(sublat_list) for sublat_list in dft_dataset.sublattices.values()])
-
     logger.debug(f"Enumerated all sublattices. Found {num_sublattices} possibilities")
 
     logger.debug(f"Enumerating all configurations. This may take a while...") 
-
     enum_configs_dict, enum_configs_list = dft_dataset.enumerate_configurations()
-
     logger.debug(f"Enumerated all configurations. Found {len(enum_configs_list)} possibilities")
 
     all_configs_dataset = Dataset(end_members)
@@ -108,12 +100,10 @@ if args.enumerate:
 
     all_configs_dataset.sort_configurations()
     all_configs_dataset.write_yaml(enum_dir / 'enumerated_configurations.yaml')
-
     logger.debug(f"Wrote all enumerated configurations to {enum_dir / 'enumerated_configurations.yaml'}")
 
     ordered_configs = dft_dataset.sample_ordered_configurations(sampler, enum['N_ordered'], enum_configs_dict, enum_configs_list)
     disordered_configs = dft_dataset.sample_disordered_configurations(sampler, enum['N_disordered'], enum['disordered_size'])
-
     logger.debug(f"Sampled {len(ordered_configs) + len(disordered_configs)} total configurations")
 
     dft_dataset.add_configurations(ordered_configs)
@@ -121,16 +111,14 @@ if args.enumerate:
 
     dft_dataset.sort_configurations()
     dft_dataset.write_yaml(enum_dir / 'dft_dataset.yaml')
-
     logger.debug(f"Wrote sampled configurations to {enum_dir / 'dft_dataset.yaml'}")
 
-    plot_mesh(enum_dir / 'enumerated_compositions.png', end_members, compositions=all_compositions)
+    plot_mesh(enum_dir / 'enumerated_compositions.png', end_members, compositions=dft_dataset.compositions)
     plot_mesh(enum_dir / 'ordered_configurations.png', end_members, configurations=ordered_configs)
     plot_mesh(enum_dir / 'disordered_configurations.png', end_members, configurations=disordered_configs)
-
     logger.debug("Plotted composition space and sampled configurations")
 
-    exit()  
+    exit()
 
 
 ####################### run VASP ######################
@@ -354,5 +342,5 @@ if args.hull:
         all_dataset.add_configurations(disordered_dataset.configurations)
 
         all_dataset.predict_mixing_energies(expansion.cluster_expansion)
-        plot_mixing_energy(hull_dir / 'all_energies.png', end_members, all_dataset, disordered_color='purple')
+        plot_mixing_energy(hull_dir / 'all_energies.png', end_members, all_dataset, color_disordered=True)
         logger.debug(f"Plotted ordered and disordered mixing energies together")

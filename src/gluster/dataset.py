@@ -1,6 +1,7 @@
 import os, time, logging, yaml
 from pathlib import Path
 import numpy as np
+from math import floor
 
 from configuration import Configuration, OrderedConfiguration, DisorderedConfiguration
 from utils import replicate
@@ -111,11 +112,21 @@ class Dataset:
 
         configurations: dict[tuple[float], dict[int, dict[Sublattice, list[OrderedConfiguration]]]] = {}
 
+        num_comps_finished, num_comps_total = 0, len(self.compositions)
+        nearest_5percent = None
+
         for comp, allowed_ls in self.compositions.items():
+            new_nearest_5percent = round(floor(num_comps_finished/num_comps_total/0.05)*5, 2)
+            if new_nearest_5percent != nearest_5percent:
+                logger.debug(f"Compositions enumerated: {new_nearest_5percent}%")
+
             basis_size_dict = {}
             for l in allowed_ls:
                 basis_size_dict[l] = {sublat: sublat.enumerate_bases(dict(zip(self.end_members, comp))) for sublat in self.sublattices[l]}
             configurations[comp] = basis_size_dict
+
+            num_comps_finished += 1
+            nearest_5percent = new_nearest_5percent
 
         configurations_list: list[OrderedConfiguration] = []
 
@@ -202,7 +213,7 @@ class Dataset:
                 sampled_comp = [c1, c2]
 
             elif self.rank == 3:
-                c2 = sampler.sample_uni_distr(num_conv_positions-self.rank-1)+1
+                c2 = sampler.sample_uni_distr(num_conv_positions-c1-1)+1
                 c3 = num_conv_positions - c1 - c2
                 sampled_comp = [c1, c2, c3]
 

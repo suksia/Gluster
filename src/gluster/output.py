@@ -4,7 +4,6 @@ import matplotlib.pyplot as plt
 from math import cos, sin, atan2, pi
 import logging
 import plotly.graph_objects as go
-import pandas as pd
 
 from dataset import Dataset
 from configuration import Configuration
@@ -50,37 +49,39 @@ def plot_binary_mesh(write_path: Path, elements: list[str], compositions: dict[t
     fig.savefig(write_path, bbox_inches='tight')
 
 def plot_ternary_mesh(write_path: Path, elements: list[str], compositions: dict[tuple[float], int]):
-    thetas, rs, multiplicity = [], [], []
+    xs, ys, multiplicity = [], [], []
     for comp, mult in compositions.items():
-        x = comp[0]*cos(pi) + comp[1]*cos(pi/3) + comp[2]*cos(5*pi/3)
-        y = comp[0]*sin(pi) + comp[1]*sin(pi/3) + comp[2]*sin(5*pi/3)
-
-        thetas.append(atan2(y, x))
-        rs.append((x**2 + y**2)**(1/2))
+        xs.append(comp[0]*cos(7*pi/6) + comp[1]*cos(pi/2) + comp[2]*cos(11*pi/6))
+        ys.append(comp[0]*sin(7*pi/6) + comp[1]*sin(pi/2) + comp[2]*sin(11*pi/6))
         multiplicity.append(mult)
 
-    fig, ax = plt.subplots(subplot_kw={'projection': 'polar'}, layout='constrained', figsize=(6,6))
+    fig, ax = plt.subplots(figsize=(6,6))
 
-    angles = [pi, pi/3, 5*pi/3]
+    ax.spines[:].set_visible(False)
+    ax.set_xticks([])
+    ax.set_yticks([])
+
+    angles = [7*pi/6, pi/2, 11*pi/6]
     colors = ['blue', 'darkgreen', 'darkred']
-    offsets = [(0.02, 0.13),  (0, 0.05),  (-0.04, 0.09)]
+    offsets = [(-0.15, -0.08),  (-0.07, 0.07),  (0.05, -0.08)]
 
     for i, el in enumerate(elements):
         ax.plot([angles[i], angles[i]], [0, 1], linewidth=2.5, color=colors[i])
         ax.text(angles[i]+offsets[i][0], 1+offsets[i][1], el, color=colors[i], size=15)
-        ax.annotate('', xy=(angles[i], 1), xytext=(angles[i], 0.9), arrowprops=dict(arrowstyle='->', edgecolor=colors[i], lw=2.5))
 
-    map = ax.scatter(thetas, rs, c=multiplicity, cmap='plasma', s=40, zorder=2)
+    ax.plot([cos(7*pi/6), cos(pi/2)], [sin(7*pi/6), sin(pi/2)], linewidth=2.5, color='black')
+    ax.plot([cos(7*pi/6), cos(11*pi/6)], [sin(7*pi/6), sin(11*pi/6)], linewidth=2.5, color='black')
+    ax.plot([cos(pi/2), cos(11*pi/6)], [sin(pi/2), sin(11*pi/6)], linewidth=2.5, color='black')
+
+    map = ax.scatter(xs, ys, c=multiplicity, cmap='plasma', s=40, zorder=2)
 
     cbar = fig.colorbar(map, orientation='horizontal', fraction=0.033, aspect=20, pad=0.1)
     cbar.set_ticks(np.linspace(min(multiplicity), max(multiplicity), 4, dtype=int))
     cbar.ax.tick_params(labelsize=13)
     cbar.set_label("Multiplicity", fontsize=14)
 
-    ax.set_rmax(1)
-    ax.set_xticks([])
-    ax.tick_params(labelbottom=False, labelleft=False)
-
+    ax.set_aspect('equal')
+    
     al_str = alloy_string(elements)
     ax.set_title(f'{al_str} Mesh', pad=35, fontsize=16)
 
@@ -96,7 +97,15 @@ def plot_mesh(write_path: Path, elements: list[str], compositions: dict[tuple[fl
         compositions = {}
 
         for config in configurations:
-            comp = tuple([config.composition[el] for el in elements])
+            comp = []
+
+            for el in elements:
+                if el not in config.composition.keys():
+                    comp.append(0.0)
+                else:
+                    comp.append(config.composition[el])
+            
+            comp = tuple(comp)
 
             if comp not in compositions.keys():
                 compositions[comp] = 1
@@ -219,8 +228,8 @@ def plot_binary_mixing_energy(write_path: Path, elements: tuple[str], dataset: D
         if len(y_pred):
             ax.scatter(x_pred, y_pred, marker='x', label='CE', color='tab:orange')
     else:
-        ax.scatter(x, y, label='Ordered', color='tab:green')
-        ax.scatter(x_pred, y_pred, marker='x', label='Disordered', color='tab:purple')
+        ax.scatter(x_ord, y_ord, label='Ordered', color='tab:green')
+        ax.scatter(x_dis, y_dis, marker='x', label='Disordered', color='tab:purple')
     
     ax.set_xlim([0,1])
     ax.axhline(color='black', lw=3)
@@ -232,7 +241,7 @@ def plot_binary_mixing_energy(write_path: Path, elements: tuple[str], dataset: D
 
     fig.savefig(write_path.parent / (write_path.stem + '.png'), bbox_inches='tight')
 
-def plot_ternary_mixing_energy(write_path: Path, elements: tuple[str], dataset: Dataset, disordered_color: str = None):
+def plot_ternary_mixing_energy(write_path: Path, elements: tuple[str], dataset: Dataset, color_disordered=False):
     raise NotImplementedError('Only binary mixing enegy plotting has been implemented')
     all_str = alloy_string(elements)
     
@@ -316,20 +325,23 @@ def plot_ternary_mixing_energy(write_path: Path, elements: tuple[str], dataset: 
     
     fig.write_html(write_path.parent / (write_path.name + '.html'))
 
-def plot_mixing_energy(write_path: Path, elements: tuple[str], dataset: Dataset, disordered_color: str = None):
+def plot_mixing_energy(write_path: Path, elements: tuple[str], dataset: Dataset, color_disordered=False):
     if len(elements) == 2:
-        plot_binary_mixing_energy(write_path, elements, dataset, disordered_color=disordered_color)
+        plot_binary_mixing_energy(write_path, elements, dataset, color_disordered=color_disordered)
 
     elif len(elements) == 3:
-        plot_ternary_mixing_energy(write_path, elements, dataset, disordered_color=disordered_color)
+        plot_ternary_mixing_energy(write_path, elements, dataset, color_disordered=color_disordered)
 
 def write_mixing_energy(write_path: Path, elements: tuple[str], dataset: Dataset):
     with open(write_path, 'w') as f:
         if dataset.end_member_energies is not None:
             f.write("End Member Energies [eV]\n\n")
 
-            for end_mem, engy in dataset.end_member_energies.items():
-                f.write(f"{end_mem} = {engy:2.5f}\n")
+            for el in elements:
+                for em, engy in dataset.end_member_energies.items():
+                    if el == em:
+                        f.write(f"{em} = {engy:2.5f}\n")
+                        break
 
             f.write('\n')
 
@@ -358,6 +370,7 @@ def write_mixing_energy(write_path: Path, elements: tuple[str], dataset: Dataset
             else:
                 f.write(f"pred \n")
             f.write('\n')
+
 
 def write_xyz(write_path: Path, mapping: dict[tuple[float], str]):
     with open(write_path, 'w') as f:
