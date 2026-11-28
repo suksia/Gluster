@@ -69,7 +69,7 @@ for cid, config_dict in configs_section.items():
         H = np.array(config_dict['H'])
         config = OrderedConfiguration(H, basis, cid=cid)
 
-        config.map_to_supercell(xyz_size)
+        config.supercell = config.map_to_supercell(xyz_size)
         write_xyz(config_dir / 'supercell.xyz', config.supercell)  
     else:
         size = config_dict['size']
@@ -77,6 +77,13 @@ for cid, config_dict in configs_section.items():
 
     config.create_poscar()
     config.write_vasp_files(config_dir)
-    write_xyz(config_dir / 'basis.xyz', config.basis)
+
+    basis_cart = {}
+    for pos, el in config.basis.items():
+        pos_cart = config.B @ np.array(pos)
+        pos_cart = tuple(pos_cart.tolist())
+        basis_cart[pos_cart] = el
+
+    write_xyz(config_dir / 'basis.xyz', basis_cart)
 
     logger.debug(f'Wrote POSCAR and XYZ files for config {cid}')

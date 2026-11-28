@@ -110,7 +110,7 @@ def plot_mesh(write_path: Path, elements: list[str], compositions: dict[tuple[fl
         plot_ternary_mesh(write_path, elements, compositions)
 
 
-def plot_binary_mixing_energy(write_path: Path, elements: tuple[str], dataset: Dataset):
+def plot_binary_mixing_energy(write_path: Path, elements: tuple[str], dataset: Dataset, color_disordered=False):
     x_element = elements[0]
     all_str = alloy_string(elements)
 
@@ -118,10 +118,14 @@ def plot_binary_mixing_energy(write_path: Path, elements: tuple[str], dataset: D
     y, y_pred = [], []
     cd, cd_pred = [], []
 
+    x_ord, x_dis = [], []
+    y_ord, y_dis = [], []
+    cd_ord, cd_dis = [], []
+
     for conf in dataset.configurations:
         skip = False
 
-        if conf.rank > 2:
+        if conf.rank != 2:
             skip = True
 
         for el in elements:
@@ -148,27 +152,56 @@ def plot_binary_mixing_energy(write_path: Path, elements: tuple[str], dataset: D
             y_pred.append(conf.expansion_energy*1000)
             cd_pred.append([conf.cid, 1-conf.composition[x_element], H])
 
+        if color_disordered:
+            if conf.ordered:
+                x_ord.append(conf.composition[x_element])
+                y_ord.append(conf.expansion_energy*1000)
+                cd_ord.append([conf.cid, 1-conf.composition[x_element], H])
+            else:
+                x_dis.append(conf.composition[x_element])
+                y_dis.append(conf.expansion_energy*1000)
+                cd_dis.append([conf.cid, 1-conf.composition[x_element], H])
+
     fig  = go.Figure()
 
-    if len(y):
-        fig.add_trace(go.Scatter(
-            x=x, 
-            y=y,
-            name='DFT',
-            customdata=cd,
-            hovertemplate="CID=%{customdata[0]}<br>" + f"{elements[0]}" + "=%{x:.2f}, " + f"{elements[1]}" + "=%{customdata[1]:.2f}<br>" + "emix=%{y:.4f}<br>" + "H=%{customdata[2]}<br>",
-            mode='markers',
-            marker=dict(symbol='circle', size=8, color='blue')))
+    if not color_disordered:
+        if len(y):
+            fig.add_trace(go.Scatter(
+                x=x, 
+                y=y,
+                name='DFT',
+                customdata=cd,
+                hovertemplate="CID=%{customdata[0]}<br>" + f"{elements[0]}" + "=%{x:.2f}, " + f"{elements[1]}" + "=%{customdata[1]:.2f}<br>" + "emix=%{y:.4f}<br>" + "H=%{customdata[2]}<br>",
+                mode='markers',
+                marker=dict(symbol='circle', size=8, color='blue')))
 
-    if len(y_pred):
+        if len(y_pred):
+            fig.add_trace(go.Scatter(
+                x=x_pred,
+                y=y_pred,
+                name='CE',
+                customdata=cd_pred,
+                hovertemplate="CID=%{customdata[0]}<br>" + f"{elements[0]}" + "=%{x:.2f}, " + f"{elements[1]}" + "=%{customdata[1]:.2f}<br>" + "emix=%{y:.4f}<br>" + "H=%{customdata[2]}<br>",
+                mode='markers',
+                marker=dict(symbol='cross', size=8, color='orange')))
+    else:
         fig.add_trace(go.Scatter(
-            x=x_pred,
-            y=y_pred,
-            name='CE',
-            customdata=cd_pred,
+            x=x_ord, 
+            y=y_ord,
+            name='Ordered',
+            customdata=cd_ord,
             hovertemplate="CID=%{customdata[0]}<br>" + f"{elements[0]}" + "=%{x:.2f}, " + f"{elements[1]}" + "=%{customdata[1]:.2f}<br>" + "emix=%{y:.4f}<br>" + "H=%{customdata[2]}<br>",
             mode='markers',
-            marker=dict(symbol='cross', size=8, color='orange')))
+            marker=dict(symbol='circle', size=8, color='ForestGreen')))
+
+        fig.add_trace(go.Scatter(
+            x=x_dis, 
+            y=y_dis,
+            name='Disordered',
+            customdata=cd_dis,
+            hovertemplate="CID=%{customdata[0]}<br>" + f"{elements[0]}" + "=%{x:.2f}, " + f"{elements[1]}" + "=%{customdata[1]:.2f}<br>" + "emix=%{y:.4f}<br>" + "H=%{customdata[2]}<br>",
+            mode='markers',
+            marker=dict(symbol='cross', size=8, color='DarkOrchid')))
 
     fig.add_hline(y=0, line_width=3, line_color='black', line_dash='solid')
 
@@ -180,10 +213,14 @@ def plot_binary_mixing_energy(write_path: Path, elements: tuple[str], dataset: D
 
     fig, ax = plt.subplots()
 
-    if len(y):
-        ax.scatter(x, y, label='DFT', color='tab:blue')
-    if len(y_pred):
-        ax.scatter(x_pred, y_pred, marker='x', label='CE', color='tab:orange')
+    if not color_disordered:
+        if len(y):
+            ax.scatter(x, y, label='DFT', color='tab:blue')
+        if len(y_pred):
+            ax.scatter(x_pred, y_pred, marker='x', label='CE', color='tab:orange')
+    else:
+        ax.scatter(x, y, label='Ordered', color='tab:green')
+        ax.scatter(x_pred, y_pred, marker='x', label='Disordered', color='tab:purple')
     
     ax.set_xlim([0,1])
     ax.axhline(color='black', lw=3)
@@ -195,7 +232,7 @@ def plot_binary_mixing_energy(write_path: Path, elements: tuple[str], dataset: D
 
     fig.savefig(write_path.parent / (write_path.stem + '.png'), bbox_inches='tight')
 
-def plot_ternary_mixing_energy(write_path: Path, elements: tuple[str], dataset: Dataset):
+def plot_ternary_mixing_energy(write_path: Path, elements: tuple[str], dataset: Dataset, disordered_color: str = None):
     raise NotImplementedError('Only binary mixing enegy plotting has been implemented')
     all_str = alloy_string(elements)
     
@@ -279,12 +316,12 @@ def plot_ternary_mixing_energy(write_path: Path, elements: tuple[str], dataset: 
     
     fig.write_html(write_path.parent / (write_path.name + '.html'))
 
-def plot_mixing_energy(write_path: Path, elements: tuple[str], dataset: Dataset):
+def plot_mixing_energy(write_path: Path, elements: tuple[str], dataset: Dataset, disordered_color: str = None):
     if len(elements) == 2:
-        plot_binary_mixing_energy(write_path, elements, dataset)
+        plot_binary_mixing_energy(write_path, elements, dataset, disordered_color=disordered_color)
 
     elif len(elements) == 3:
-        plot_ternary_mixing_energy(write_path, elements, dataset)
+        plot_ternary_mixing_energy(write_path, elements, dataset, disordered_color=disordered_color)
 
 def write_mixing_energy(write_path: Path, elements: tuple[str], dataset: Dataset):
     with open(write_path, 'w') as f:

@@ -292,7 +292,11 @@ class Dataset:
             lines.append(sp_line)
 
             if config.energy is not None:
-                lines.append(" "*2 + f"energy: {config.energy}\n")
+                lines.append(" "*2 + f"energy: {config.energy:3.6f}\n")
+            if config.mixing_energy is not None:
+                lines.append(" "*2 + f"emix: {config.mixing_energy:3.8f}\n")
+            if config.expansion_energy is not None:
+                lines.append(" "*2 + f"pred: {config.expansion_energy:3.8f}\n")
 
         with open(write_path, 'w') as f:
             f.writelines(lines)

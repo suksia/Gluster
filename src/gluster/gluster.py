@@ -288,50 +288,71 @@ if args.hull:
         raise KeyError(f"Convex hull section missing in input file")
 
     hull: dict = input_yml['hull']
-    
-    lattice = BCC(hull['L'])
 
-    hull_dataset = Dataset(end_members)
-
-    all_compositions = hull_dataset.enumerate_compositions(hull['L'])
-    hull_dataset.compositions = all_compositions
-
-    logger.debug(f"Enumerated all compositions. Found {len(all_compositions)} possibilities")
-
-    hull_dataset.sublattices = hull_dataset.enumerate_sublattices(lattice)
-    num_sublattices = sum([len(sublat_list) for sublat_list in hull_dataset.sublattices.values()])
-
-    logger.debug(f"Enumerated all sublattices. Found {num_sublattices} possibilities")
-
-    logger.debug(f"Enumerating all configurations. This may take a while...") 
-
-    enum_configs_dict, enum_configs_list = hull_dataset.enumerate_configurations()
-
-    logger.debug(f"Enumerated all configurations. Found {len(enum_configs_list)} possibilities")
-
-    hull_dataset.add_configurations(enum_configs_list)
-    hull_dataset.sort_configurations()
-    hull_dataset.write_yaml(hull_dir / 'enumerated_configurations.yaml')
-
-    logger.debug(f"Wrote all enumerated configurations to {hull_dir / 'enumerated_configurations.yaml'}")
-
-    if 'expansion' not in hull.keys():
-        ce_path = TOP_DIR / 'expansion' / 'cluster_expansion.ce'
-    else:
+    if 'expansion' in hull.keys():
         ce_path = Path(hull['expansion'])
-    
+    else:
+        ce_path = TOP_DIR / 'expansion' / 'cluster_expansion.ce'
+        
     if not ce_path.exists():
         raise ValueError(f"[{ce_path}] File not found")
-    
-    expansion = Expansion(a0=end_members_a0)
-    hull_dataset.rescale_Atoms(end_members_a0)
-    expansion.read_expansion(ce_path)
 
+    expansion = Expansion(a0=end_members_a0)
+    expansion.read_expansion(ce_path)
     logger.debug(f"Loaded cluster expansion from {ce_path}")
 
-    hull_dataset.predict_mixing_energies(expansion.cluster_expansion)
+    lattice = BCC(hull['L'])
 
-    plot_mixing_energy(hull_dir / 'convex_hull.png', end_members, hull_dataset)
-    write_mixing_energy(hull_dir / 'convex_hull.out', end_members, hull_dataset)
+    ordered_dataset = Dataset(end_members)
 
-    logger.debug(f"Predicted mixing energies using cluster expansion")
+    ordered_dataset.compositions = ordered_dataset.enumerate_compositions(hull['L'])
+    logger.debug(f"Enumerated all ordered compositions. Found {len(ordered_dataset.compositions)} possibilities")
+
+    ordered_dataset.sublattices = ordered_dataset.enumerate_sublattices(lattice)
+    num_sublattices = sum([len(sublat_list) for sublat_list in ordered_dataset.sublattices.values()])
+    logger.debug(f"Enumerated all ordered sublattices. Found {num_sublattices} possibilities")
+    
+    logger.debug(f"Enumerating all ordered configurations. This may take a while...") 
+    ordered_dataset.add_configurations(ordered_dataset.enumerate_configurations()[1])
+    ordered_dataset.rescale_Atoms(end_members_a0)
+    logger.debug(f"Enumerated all ordered configurations. Found {len(ordered_dataset.configurations)} possibilities")
+
+    ordered_dataset.predict_mixing_energies(expansion.cluster_expansion)
+    plot_mixing_energy(hull_dir / 'convex_hull.png', end_members, ordered_dataset)
+    write_mixing_energy(hull_dir / 'convex_hull.out', end_members, ordered_dataset)
+    logger.debug(f"Predicted mixing energies for ordered configurations")
+    
+    ordered_dataset.sort_configurations()
+    ordered_dataset.write_yaml(hull_dir / 'ordered_configurations.yaml')
+    logger.debug(f"Wrote all ordered configurations to {hull_dir / 'ordered_configurations.yaml'}")
+
+    if 'N_disordered' in hull.keys():
+        if 'seed' in hull.keys():
+            sampler = Sampler(hull['seed'])
+        else:
+            sampler = Sampler()
+
+        if 'supercell_size' not in hull.keys():
+            raise KeyError(f"No supercell size provided for disordered configurations")
+        
+        disordered_dataset = Dataset(end_members)
+        disordered_dataset.add_configurations(disordered_dataset.sample_disordered_configurations(sampler, hull['N_disordered'], hull['supercell_size']))
+        disordered_dataset.rescale_Atoms(end_members_a0)
+        logger.debug(f"Sampled {len(disordered_dataset.configurations)} disordered configurations")
+
+        disordered_dataset.predict_mixing_energies(expansion.cluster_expansion)
+        plot_mixing_energy(hull_dir / 'disordered_energies.png', end_members, disordered_dataset)
+        write_mixing_energy(hull_dir / 'disordered_energies.out', end_members, disordered_dataset)
+        logger.debug(f"Predicted mixing energies for disordered configurations")
+
+        disordered_dataset.sort_configurations()
+        disordered_dataset.write_yaml(hull_dir / 'disordered_configurations.yaml')
+        logger.debug(f"Wrote all disordered configurations to {hull_dir / 'disordered_configurations.yaml'}")
+
+        all_dataset = Dataset(end_members)
+        all_dataset.add_configurations(ordered_dataset.configurations)
+        all_dataset.add_configurations(disordered_dataset.configurations)
+
+        all_dataset.predict_mixing_energies(expansion.cluster_expansion)
+        plot_mixing_energy(hull_dir / 'all_energies.png', end_members, all_dataset, disordered_color='purple')
+        logger.debug(f"Plotted ordered and disordered mixing energies together")
