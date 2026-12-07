@@ -1,7 +1,7 @@
 import numpy as np
 from pathlib import Path
 import matplotlib.pyplot as plt
-from math import cos, sin, atan2, pi
+from math import cos, sin, pi
 import logging
 import plotly.graph_objects as go
 
@@ -66,8 +66,9 @@ def plot_ternary_mesh(write_path: Path, elements: list[str], compositions: dict[
     offsets = [(-0.15, -0.08),  (-0.07, 0.07),  (0.05, -0.08)]
 
     for i, el in enumerate(elements):
-        ax.plot([angles[i], angles[i]], [0, 1], linewidth=2.5, color=colors[i])
-        ax.text(angles[i]+offsets[i][0], 1+offsets[i][1], el, color=colors[i], size=15)
+        xc, yc = cos(angles[i]), sin(angles[i])
+        ax.plot([0, xc], [0, yc], linewidth=2.5, color=colors[i])
+        ax.text(xc+offsets[i][0], yc+offsets[i][1], el, color=colors[i], size=15)
 
     ax.plot([cos(7*pi/6), cos(pi/2)], [sin(7*pi/6), sin(pi/2)], linewidth=2.5, color='black')
     ax.plot([cos(7*pi/6), cos(11*pi/6)], [sin(7*pi/6), sin(11*pi/6)], linewidth=2.5, color='black')
@@ -242,7 +243,6 @@ def plot_binary_mixing_energy(write_path: Path, elements: tuple[str], dataset: D
     fig.savefig(write_path.parent / (write_path.stem + '.png'), bbox_inches='tight')
 
 def plot_ternary_mixing_energy(write_path: Path, elements: tuple[str], dataset: Dataset, color_disordered=False):
-    raise NotImplementedError('Only binary mixing enegy plotting has been implemented')
     all_str = alloy_string(elements)
     
     x, x_pred = [], []
@@ -278,8 +278,8 @@ def plot_ternary_mixing_energy(write_path: Path, elements: tuple[str], dataset: 
             else:
                 comp.append(0.0)
 
-        x_coord = comp[0]*cos(pi) + comp[1]*cos(pi/3) + comp[2]*cos(5*pi/3)
-        y_coord = comp[0]*sin(pi) + comp[1]*sin(pi/3) + comp[2]*sin(5*pi/3)
+        x_coord = comp[0]*cos(7*pi/6) + comp[1]*cos(pi/2) + comp[2]*cos(11*pi/6)
+        y_coord = comp[0]*sin(7*pi/6) + comp[1]*sin(pi/2) + comp[2]*sin(11*pi/6)
 
         if conf.mixing_energy:
             x.append(x_coord)
@@ -297,33 +297,82 @@ def plot_ternary_mixing_energy(write_path: Path, elements: tuple[str], dataset: 
     
     if len(z):
         fig.add_trace(go.Scatter3d(
-            x=x, 
+            x=x,
             y=y,
             z=z,
             name='DFT',
             customdata=cd,
-            hovertemplate="CID=%{customdata[0]}<br>" + f"{elements[0]}" + "=%{customdata[1]:.2f}, " + f"{elements[1]}" + "=%{customdata[2]:.2f}, " + f"{elements[2]}" + "=%{customdata[3]:.2f}<br>" + "emix=%{z:.4f}<br>" + "H=%{customdata[4]}<br>",       
+            hovertemplate="CID=%{customdata[0]}<br>" + f"{elements[0]}" + "=%{customdata[1]:.2f}, " + f"{elements[1]}" + "=%{customdata[2]:.2f}, " + f"{elements[2]}" + "=%{customdata[3]:.2f}<br>" + "emix=%{z:.4f}<br>" + "H=%{customdata[4]}<br>",
             mode='markers',
-            marker=dict(symbol='circle', size=8, color='blue')))
+            marker=dict(symbol='circle', size=4, color='blue')))
+
+    if len(z_pred):
+        fig.add_trace(go.Scatter3d(
+            x=x_pred,
+            y=y_pred,
+            z=z_pred,
+            name='CE',
+            customdata=cd_pred,
+            hovertemplate="CID=%{customdata[0]}<br>" + f"{elements[0]}" + "=%{customdata[1]:.2f}, " + f"{elements[1]}" + "=%{customdata[2]:.2f}, " + f"{elements[2]}" + "=%{customdata[3]:.2f}<br>" + "emix=%{z:.4f}<br>" + "H=%{customdata[4]}<br>",
+            mode='markers',
+            marker=dict(symbol='cross', size=4, color='orange')))
+
+    if len(z):
+        if len(z_pred):
+            lz = 1.1*min(min(z), min(z_pred))
+        else:
+            lz = 1.1*min(z)
+    elif len(z_pred):
+        lz = 1.1*min(z_pred)
+
+    fig.add_trace(go.Scatter3d(
+        x=[cos(7*pi/6), cos(pi/2), cos(11*pi/6), cos(7*pi/6)],
+        y=[sin(7*pi/6), sin(pi/2), sin(11*pi/6), sin(7*pi/6)],
+        z=[lz, lz, lz, lz],
+        mode='lines',
+        line=dict(color='black', width=4),
+        showlegend=False,
+        hoverinfo='skip'))
+
+    fig.add_trace(go.Scatter3d(
+        x=[cos(7*pi/6), cos(pi/2), cos(11*pi/6)],
+        y=[sin(7*pi/6), sin(pi/2), sin(11*pi/6)],
+        z=[lz, lz, lz],
+        mode='markers+text',
+        line=dict(color=['red', 'green', 'purple'], width=4),
+        showlegend=False,
+        text=['W', 'Mo', 'V'],
+        textposition='top center',
+        hoverinfo='skip'))
+
+    fig.add_trace(go.Surface(
+        x=[-0.9, 0.9],
+        y=[-0.54, 1.04],
+        z=[[0, 0], [0,0]],
+        colorscale=[[0, 'black'], [1, 'black']],
+        opacity=0.2,
+        showscale=False,
+        hoverinfo='skip'))
+
+    fig.update_layout(
+        scene=dict(
+            xaxis=dict(
+                title='',
+                showticklabels=False,
+                ticks='',
+                showgrid=False,
+                zeroline=False),
+            yaxis=dict(
+                title='',
+                showticklabels=False,
+                ticks='',
+                showgrid=False,
+                zeroline=False),
+            zaxis=dict(
+                title='Mixing Energy [meV/atom]')),
+        title=f"{all_str} Mixing Energy")
     
-        if len(y_pred):
-            fig.add_trace(go.Scatter(
-                x=x_pred,
-                y=y_pred,
-                z=z_pred,
-                name='CE',
-                customdata=cd_pred,
-                hovertemplate="CID=%{customdata[0]}<br>" + f"{elements[0]}" + "=%{customdata[1]:.2f}, " + f"{elements[1]}" + "=%{customdata[2]:.2f}, " + f"{elements[2]}" + "=%{customdata[3]:.2f}<br>" + "emix=%{z:.4f}<br>" + "H=%{customdata[4]}<br>",
-                mode='markers',
-                marker=dict(symbol='cross', size=8, color='orange')))
-    
-    #fig.add_hline(y=0, line_width=3, line_color='black', line_dash='solid')
-    
-    #fig.update_xaxes(title_text=f"x({x_element})", range=[0,1])
-    #fig.update_yaxes(title_text="Mixing Energy [meV]")
-    #fig.update_layout(title=f"{all_str} Mixing Energy")
-    
-    fig.write_html(write_path.parent / (write_path.name + '.html'))
+    fig.write_html(write_path.parent / (write_path.stem + '.html'))
 
 def plot_mixing_energy(write_path: Path, elements: tuple[str], dataset: Dataset, color_disordered=False):
     if len(elements) == 2:

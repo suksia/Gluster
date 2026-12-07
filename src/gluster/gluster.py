@@ -320,11 +320,11 @@ if args.hull:
         else:
             sampler = Sampler()
 
-        if 'supercell_size' not in hull.keys():
+        if 'disordered_size' not in hull.keys():
             raise KeyError(f"No supercell size provided for disordered configurations")
         
         disordered_dataset = Dataset(end_members)
-        disordered_dataset.add_configurations(disordered_dataset.sample_disordered_configurations(sampler, hull['N_disordered'], hull['supercell_size']))
+        disordered_dataset.add_configurations(disordered_dataset.sample_disordered_configurations(sampler, hull['N_disordered'], hull['disordered_size']))
         disordered_dataset.rescale_Atoms(end_members_a0)
         logger.debug(f"Sampled {len(disordered_dataset.configurations)} disordered configurations")
 

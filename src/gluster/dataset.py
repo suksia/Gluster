@@ -2,6 +2,7 @@ import os, time, logging, yaml
 from pathlib import Path
 import numpy as np
 from math import floor
+from copy import copy
 
 from configuration import Configuration, OrderedConfiguration, DisorderedConfiguration
 from utils import replicate
@@ -219,7 +220,11 @@ class Dataset:
 
             # define a random decoration following the sampled composition
             decoration: list[str] = []
-            for c, el in zip(sampled_comp, self.end_members):
+
+            elements = copy(self.end_members)
+            sampler.py_rng.shuffle(elements)
+
+            for c, el in zip(sampled_comp, elements):
                 decoration += [el]*c
             
             # ensure decoration has not already been used (should be rare but not impossible)
