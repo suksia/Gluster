@@ -3,6 +3,8 @@ from pathlib import Path
 import numpy as np
 from math import floor
 from copy import copy
+from scipy.spatial import ConvexHull
+from typing import Literal
 
 from configuration import Configuration, OrderedConfiguration, DisorderedConfiguration
 from utils import replicate
@@ -411,3 +413,33 @@ class Dataset:
 
         for conf in self.configurations:
             conf.expansion_energy = expansion.predict(conf.Atoms)
+
+    def compute_convex_hull(self, energy_type: Literal['dft', 'expansion']):
+        """Returns a new dataset with configurations on the convex hull."""
+        all_points: dict[Configuration, np.ndarray] = {}
+
+        for config in self.configurations:
+            coords = [config.composition[self.end_members[0]], config.composition[self.end_members[1]], None]
+
+            if energy_type == 'dft':
+                if config.mixing_energy is None:
+                    continue
+                coords[2] = config.mixing_energy 
+
+            elif energy_type == 'expansion':
+                if config.expansion_energy is None:
+                    continue
+                coords[2] = config.expansion_energy
+
+            all_points[config] = np.array(coords)
+
+        ch = ConvexHull(np.array([p for p in all_points.values()]))
+        ch_points: dict[Configuration, np.ndarray] = {}
+
+        for ch_coords in ch.points:
+            for some_config, some_coords in all_points.items():
+                if np.allclose(ch_coords, some_coords):
+                    ch_points[some_config] = some_coords
+                    break
+
+        return ch_points

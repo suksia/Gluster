@@ -250,6 +250,11 @@ def plot_ternary_mixing_energy(write_path: Path, elements: tuple[str], dataset: 
     z, z_pred = [], []
     cd, cd_pred = [], []
 
+    x_ord, x_dis = [], []
+    y_ord, y_dis = [], []
+    z_ord, z_dis = [], []
+    cd_ord, cd_dis = [], []
+
     for conf in dataset.configurations:
         skip = False
 
@@ -293,29 +298,62 @@ def plot_ternary_mixing_energy(write_path: Path, elements: tuple[str], dataset: 
             z_pred.append(conf.expansion_energy*1000)
             cd_pred.append([conf.cid, comp[0], comp[1], comp[2], H])
 
-    fig  = go.Figure()
-    
-    if len(z):
-        fig.add_trace(go.Scatter3d(
-            x=x,
-            y=y,
-            z=z,
-            name='DFT',
-            customdata=cd,
-            hovertemplate="CID=%{customdata[0]}<br>" + f"{elements[0]}" + "=%{customdata[1]:.2f}, " + f"{elements[1]}" + "=%{customdata[2]:.2f}, " + f"{elements[2]}" + "=%{customdata[3]:.2f}<br>" + "emix=%{z:.4f}<br>" + "H=%{customdata[4]}<br>",
-            mode='markers',
-            marker=dict(symbol='circle', size=4, color='blue')))
+        if color_disordered:
+            if conf.ordered:
+                x_ord.append(x_coord)
+                y_ord.append(y_coord)
+                z_ord.append(conf.expansion_energy*1000)
+                cd_ord.append([conf.cid, comp[0], comp[1], comp[2], H])
+            else:
+                x_dis.append(x_coord)
+                y_dis.append(y_coord)
+                z_dis.append(conf.expansion_energy*1000)
+                cd_dis.append([conf.cid, comp[0], comp[1], comp[2], H])
 
-    if len(z_pred):
+    fig = go.Figure()
+
+    if not color_disordered:
+        if len(z):
+            fig.add_trace(go.Scatter3d(
+                x=x,
+                y=y,
+                z=z,
+                name='DFT',
+                customdata=cd,
+                hovertemplate="CID=%{customdata[0]}<br>" + f"{elements[0]}" + "=%{customdata[1]:.2f}, " + f"{elements[1]}" + "=%{customdata[2]:.2f}, " + f"{elements[2]}" + "=%{customdata[3]:.2f}<br>" + "emix=%{z:.4f}<br>" + "H=%{customdata[4]}<br>",
+                mode='markers',
+                marker=dict(symbol='circle', size=4, color='blue')))
+
+        if len(z_pred):
+            fig.add_trace(go.Scatter3d(
+                x=x_pred,
+                y=y_pred,
+                z=z_pred,
+                name='CE',
+                customdata=cd_pred,
+                hovertemplate="CID=%{customdata[0]}<br>" + f"{elements[0]}" + "=%{customdata[1]:.2f}, " + f"{elements[1]}" + "=%{customdata[2]:.2f}, " + f"{elements[2]}" + "=%{customdata[3]:.2f}<br>" + "emix=%{z:.4f}<br>" + "H=%{customdata[4]}<br>",
+                mode='markers',
+                marker=dict(symbol='cross', size=4, color='orange')))
+    else:        
         fig.add_trace(go.Scatter3d(
-            x=x_pred,
-            y=y_pred,
-            z=z_pred,
-            name='CE',
-            customdata=cd_pred,
-            hovertemplate="CID=%{customdata[0]}<br>" + f"{elements[0]}" + "=%{customdata[1]:.2f}, " + f"{elements[1]}" + "=%{customdata[2]:.2f}, " + f"{elements[2]}" + "=%{customdata[3]:.2f}<br>" + "emix=%{z:.4f}<br>" + "H=%{customdata[4]}<br>",
+            x=x_ord, 
+            y=y_ord,
+            z=z_ord,
+            name='Ordered',
+            customdata=cd_ord,
+            hovertemplate="CID=%{customdata[0]}<br>" + f"{elements[0]}" + "=%{x:.2f}, " + f"{elements[1]}" + "=%{customdata[1]:.2f}<br>" + "emix=%{y:.4f}<br>" + "H=%{customdata[2]}<br>",
             mode='markers',
-            marker=dict(symbol='cross', size=4, color='orange')))
+            marker=dict(symbol='circle', size=4, color='ForestGreen')))
+
+        fig.add_trace(go.Scatter3d(
+            x=x_dis, 
+            y=y_dis,
+            z=z_dis,
+            name='Disordered',
+            customdata=cd_dis,
+            hovertemplate="CID=%{customdata[0]}<br>" + f"{elements[0]}" + "=%{x:.2f}, " + f"{elements[1]}" + "=%{customdata[1]:.2f}<br>" + "emix=%{y:.4f}<br>" + "H=%{customdata[2]}<br>",
+            mode='markers',
+            marker=dict(symbol='cross', size=8, color='DarkOrchid')))
 
     if len(z):
         if len(z_pred):
@@ -339,7 +377,7 @@ def plot_ternary_mixing_energy(write_path: Path, elements: tuple[str], dataset: 
         y=[sin(7*pi/6), sin(pi/2), sin(11*pi/6)],
         z=[lz, lz, lz],
         mode='markers+text',
-        line=dict(color=['red', 'green', 'purple'], width=4),
+        line=dict(color=['Gray', 'Blue', 'Red'], width=4),
         showlegend=False,
         text=['W', 'Mo', 'V'],
         textposition='top center',
@@ -373,6 +411,11 @@ def plot_ternary_mixing_energy(write_path: Path, elements: tuple[str], dataset: 
         title=f"{all_str} Mixing Energy")
     
     fig.write_html(write_path.parent / (write_path.stem + '.html'))
+
+    fig = go.Figure()
+
+    ch_points = dataset.compute_convex_hull(energy_type='dft')
+    fig.add_trace(go.Surface(ch_points))
 
 def plot_mixing_energy(write_path: Path, elements: tuple[str], dataset: Dataset, color_disordered=False):
     if len(elements) == 2:
